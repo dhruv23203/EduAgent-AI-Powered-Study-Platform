@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | A made-up Google token signed into any account if you knew its email | Tested | Google's signature is verified |
 | Study plans could be read and deleted without signing in | Tested | Every private route checks the learner and the owner |
-| Login secret had a public default, and logins never expired | Read | The server refuses to start without a strong secret. Logins last 30 days and can be ended on all devices. |
+| Login secret had a public default, and logins never expired | Read | The API stays closed without a strong secret. Logins last 30 days and can be ended on all devices. |
 | Unlimited password guesses, uploads and AI use | Read | Limits per learner and address, kept in Redis |
 | Correct answers were sent to the browser before the learner answered, and a quiz could be resubmitted for coins | Read | Answers stay on the server. A quiz pays once. |
 | Cached AI chat replies were committed to this public repository | Tested | Removed and ignored. They are still in the Git history. |

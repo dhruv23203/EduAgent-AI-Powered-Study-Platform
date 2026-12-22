@@ -17,7 +17,7 @@ EduAgent turns a syllabus into a daily study plan, quizzes the learner on each t
 2. Under **Environment Variables**, add:
    - `AUTH_SECRET`: a long random value. Make one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
    - `GROQ_API_KEY`: from [console.groq.com/keys](https://console.groq.com/keys).
-3. Press **Deploy**. The pages will load, but sign-up will not work until the next step.
+3. Press **Deploy**. The pages will load, and sign-up will say what is still missing until the next steps are done.
 4. In the project's **Storage** tab, create **Neon** (Postgres) and **Upstash for Redis**, both in Singapore, and connect them to the project. They add `DATABASE_URL` and `REDIS_URL` for you.
 5. In **Deployments**, choose **Redeploy** on the latest one. This build creates the database tables.
 6. Open `https://your-project.vercel.app/api/ready`. It should say `{"database":true,"redis":true}`.

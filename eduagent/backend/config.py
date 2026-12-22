@@ -76,10 +76,10 @@ class Settings(BaseSettings):
                 return "postgresql+psycopg://" + self.database_url[len(prefix):]
         return self.database_url
 
-    def check_production(self) -> None:
-        """Refuse to start a public server with development defaults."""
+    def production_problems(self) -> list[str]:
+        """Settings a public server cannot run without. While any remain, the API answers nothing else."""
         if not self.is_production:
-            return
+            return []
         problems = []
         if self.auth_secret == DEV_SECRET or len(self.auth_secret) < 32:
             problems.append("AUTH_SECRET must be a random value of at least 32 characters")
@@ -87,8 +87,7 @@ class Settings(BaseSettings):
             problems.append("DATABASE_URL must point to Postgres")
         if not self.redis_url:
             problems.append("REDIS_URL must be set")
-        if problems:
-            raise RuntimeError("Unsafe production configuration: " + "; ".join(problems))
+        return problems
 
 
 @lru_cache

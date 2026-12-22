@@ -3,7 +3,6 @@ import json
 import time
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 
 import main
@@ -110,9 +109,16 @@ def test_delete_account_removes_everything(client):
             assert db.execute(table.select()).first() is None, table.name
 
 
-def test_production_refuses_unsafe_settings():
-    with pytest.raises(RuntimeError, match="AUTH_SECRET.*Postgres.*REDIS_URL"):
-        Settings(_env_file=None, environment="production", auth_secret="short", database_url="sqlite://", redis_url="").check_production()
+def test_production_stays_closed_until_setup_is_finished(monkeypatch):
+    unsafe = Settings(_env_file=None, environment="production", auth_secret="short", database_url="sqlite://", redis_url="")
+    problems = unsafe.production_problems()
+    assert [problem.split()[0] for problem in problems] == ["AUTH_SECRET", "DATABASE_URL", "REDIS_URL"]
+    monkeypatch.setattr(main, "setup_problems", problems)
+    visitor = TestClient(main.app)
+    for path in ("/api/health", "/api/auth/config", "/api/plans"):
+        response = visitor.get(path)
+        assert response.status_code == 503 and "REDIS_URL must be set" in response.json()["detail"]
+    assert visitor.post("/api/auth/signup", json={"name": "A", "email": "a@example.com", "password": "correct horse"}).status_code == 503
 
 
 def test_ai_limit_per_learner(client, groq, monkeypatch):

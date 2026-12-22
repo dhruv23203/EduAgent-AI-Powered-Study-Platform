@@ -23,12 +23,14 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("eduagent")
 settings = get_settings()
+setup_problems = settings.production_problems()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    settings.check_production()
-    if not IS_POSTGRES:  # Postgres is managed by Alembic migrations
+    if setup_problems:
+        log.error("setup is not finished: %s", "; ".join(setup_problems))
+    elif not IS_POSTGRES:  # Postgres is managed by Alembic migrations
         Base.metadata.create_all(engine)
     yield
 
@@ -76,6 +78,9 @@ class RequestGuard:
         headers = dict(scope["headers"])
         set_zone(headers.get(b"x-timezone", b"").decode("latin-1"))
         path = scope["path"]
+        if setup_problems and path.startswith("/api/"):
+            detail = "Setup is not finished. " + ". ".join(setup_problems) + ". Then redeploy."
+            return await JSONResponse({"detail": detail}, status_code=503)(scope, receive, send)
         if scope["method"] not in ("GET", "HEAD"):
             length = headers.get(b"content-length", b"0")
             if not length.isdigit() or int(length) > MAX_BODY:

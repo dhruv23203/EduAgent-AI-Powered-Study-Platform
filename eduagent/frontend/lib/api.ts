@@ -1,213 +1,130 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-
-export type StudyResource = { title: string; url: string; type: string };
-export type Topic = { name: string; subtopics: string[]; weightage: number; difficulty: "Easy" | "Medium" | "Hard"; estimated_hours: number };
-export type StudySession = { topic: string; subtopic: string; hours: number; activity: string; priority: "High" | "Medium" | "Low"; focus_points: string[]; resources: StudyResource[] };
-export type StudyDay = { day: number; date: string; sessions: StudySession[] };
-export type StudyPlanResponse = { id?: number | null; study_plan: StudyDay[]; topics: Topic[]; total_days: number; hours_per_topic: Record<string, number> };
-export type StudyPlanStatus = "running" | "upcoming" | "completed";
-export type StudyPlanSummary = { id: number; title: string; status: StudyPlanStatus; created_at: string; start_date: string | null; end_date: string | null; total_days: number; total_sessions: number; total_hours: number; daily_hours: number; topic_count: number; primary_topics: string[] };
-export type QuizQuestion = { id: string; question: string; options: Record<"A" | "B" | "C" | "D", string>; correct_answer: "A" | "B" | "C" | "D"; explanation: string; difficulty: "Easy" | "Medium" | "Hard"; topic: string; subtopic: string };
-export type RewardSummary = { coins: number; coins_earned: number; badges: string[]; new_badges: string[]; streak_days: number; streak_recoveries_available: number; recover_streak_cost: number };
-export type ProgressResponse = {
-  overall_accuracy: number;
-  topics_covered: string[];
-  topics_remaining: string[];
-  weak_areas: string[];
-  strong_areas: string[];
-  streak_days: number;
-  total_questions_attempted: number;
-  accuracy_by_topic: Record<string, number>;
-  insight: string;
-  history: Array<Record<string, string | number>>;
-  heatmap: Array<{ date: string; count: number; accuracy: number; recovered: boolean }>;
-  mistakes: Array<{ topic: string; subtopic: string; mistakes: number; last_question: string; selected_answer: string; correct_answer: string; feedback: string; resources: StudyResource[] }>;
-  feedback: Array<{ topic: string; accuracy: number; priority: "High" | "Medium" | "Low"; diagnosis: string; next_steps: string[]; resources: StudyResource[] }>;
-  rewards: RewardSummary | null;
+export type User = { id: string; name: string; email: string; coins: number; ai: { available: boolean; used: number; limit: number } };
+export type SiteConfig = { google_client_id: string; password_reset: boolean; support_email: string; max_request_mb: number };
+export type Plan = { id: number; title: string; start_date: string; exam_date: string; daily_hours: number; days_left: number; status: "active" | "completed"; topics: string[]; warning?: string };
+export type Session = { kind: "learn" | "review" | "final"; topic: string; subtopic: string; stage?: string; hours: number; activity: string; priority: "High" | "Medium"; focus: string[] };
+export type Day = { day: number; date: string; sessions: Session[] };
+export type PlanDetail = Plan & { days: Day[] };
+export type Today = { date: string; day: Day; concepts: boolean; practice: boolean; quizzes: number; quizzes_needed: number; complete: boolean; streak: number; missed_days: number; days_done: number; total_days: number };
+export type Letter = "A" | "B" | "C" | "D";
+export type Question = { id: string; topic: string; subtopic: string; difficulty: string; question: string; options: Record<Letter, string>; selected: Letter | null; correct_answer?: Letter; explanation?: string };
+export type Quiz = { id: string; plan_id: number; kind: "daily" | "revision"; topic: string; subtopic: string; questions: Question[]; result: { score: number; correct: number; total: number; coins_earned: number } | null };
+export type Mistake = { topic: string; subtopic: string; question: string; selected_text: string; correct_text: string; explanation: string; date: string };
+export type Revision = { due: number; topics: { topic: string; count: number }[]; upcoming: { date: string; count: number }[]; mastered: number; history: { id: string; date: string; score: number; correct: number; total: number }[]; mistakes: Mistake[] };
+export type HeatDay = { date: string; steps: number; complete: boolean; recovered: boolean };
+export type Progress = {
+  accuracy: number | null;
+  questions: number;
+  streak: number;
+  coins: number;
+  topics: { topic: string; total: number; correct: number; accuracy: number }[];
+  not_started: string[];
+  heatmap: HeatDay[];
+  badges: { name: string; goal: string; earned: boolean }[];
+  recent: { id: string; kind: string; topic: string; score: number; correct: number; total: number; date: string }[];
+  recovery: { cost: number; available: boolean };
 };
-export type RevisionResponse = {
-  priority_topics: string[];
-  exam_focus: string[];
-  revision_plan: StudyDay[];
-  feedback: ProgressResponse["feedback"];
-  is_first_day: boolean;
-  message: string;
-  quiz_questions: string[];
-  revision_percentage: number;
-  quiz_accuracy: number;
-  total_revision_questions: number;
-};
-export type RevisionMistakeFeedback = { question: string; topic: string; subtopic: string; selected_answer: string; correct_answer: string; feedback: string; source_mistake: string };
-export type RevisionQuizSubmitResponse = { quiz_run_id: string; score: number; correct: number; wrong: number; total: number; mistakes: RevisionMistakeFeedback[] };
-export type RevisionQuizHistoryItem = RevisionQuizSubmitResponse & { attempted_at: string };
-export type DailyTaskStatus = { date: string; topic: string; subtopic: string; concepts_completed: boolean; practice_completed: boolean; quiz_count: number; quiz_completed: boolean; day_completed: boolean; resources: StudyResource[] };
-export type UsageResponse = { date: string; provider?: string; model: string; vision_model?: string; daily_limit: number; requests_used: number; requests_remaining: number; budget_scope?: "all_plans"; counter_scope?: string; api_keys_configured?: number; active_key_slot?: number; limited_key_slots?: number[] };
-export type UserProfile = { id: string; name: string; email: string; coins: number; badges: string[] };
-export type AuthResponse = { token: string; user: UserProfile };
-export type ChatTurn = { role: "user" | "assistant"; content: string };
-export type ChatResponse = { answer: string; plan_updates: string[] };
-export type SavedChatMessage = ChatTurn & { id: string; plan_updates?: string[]; attachments?: string[] };
-export type ChatThreadSummary = { id: string; mode: "academic" | "coach"; title: string; updated_at: string; message_count: number };
-export type ChatThreadDetail = ChatThreadSummary & { messages: SavedChatMessage[] };
+export type Advice = { insight: string; feedback: { topic: string; diagnosis: string; next_steps: string[] }[]; source: "ai" | "rules" };
+export type Message = { id: number | string; role: "user" | "assistant"; content: string; attachments: string[] };
+export type Mode = "academic" | "coach";
+export type Thread = { id: string; mode: Mode; title: string; updated_at: string };
 
-declare global {
-  interface Window {
-    google?: {
-      accounts: {
-        id: {
-          initialize: (config: { client_id: string; callback: (response: { credential: string }) => void }) => void;
-          renderButton: (element: HTMLElement, options: Record<string, string | number | boolean>) => void;
-          prompt: () => void;
-        };
-      };
-    };
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { "X-Timezone": Intl.DateTimeFormat().resolvedOptions().timeZone || "" };
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, init);
+    response = await fetch(`/api${path}`, { method, headers, body: isForm ? body : body === undefined ? undefined : JSON.stringify(body) });
   } catch {
-    throw new Error(`Backend is not reachable at ${API_URL}. Make sure the FastAPI server is running.`);
+    throw new ApiError("You seem to be offline. Check your connection and try again.", 0);
   }
-  if (!response.ok) {
-    let message = "Something went wrong. Please try again.";
-    try {
-      const body = await response.json();
-      message = body.detail || message;
-    } catch {
-      message = response.statusText || message;
-    }
-    throw new Error(message);
-  }
-  return response.json() as Promise<T>;
+  if (response.status === 204) return undefined as T;
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiError(typeof data?.detail === "string" ? data.detail : "The server is not responding. Please try again in a minute.", response.status);
+  return data as T;
 }
 
-function tokenFromStorage() {
-  if (typeof window === "undefined") return "";
-  return localStorage.getItem("eduagent_auth_token") || "";
-}
-
-function authHeaders(): HeadersInit {
-  const token = tokenFromStorage();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
-export function saveAuth(auth: AuthResponse) {
-  localStorage.setItem("eduagent_auth_token", auth.token);
-  localStorage.setItem("eduagent_user", JSON.stringify(auth.user));
-  localStorage.setItem("eduagent_student_id", auth.user.id);
-}
-
-export function logout() {
-  localStorage.removeItem("eduagent_auth_token");
-  localStorage.removeItem("eduagent_user");
-  localStorage.removeItem("eduagent_selected_plan_id");
-}
-
-export function currentUserFromStorage(): UserProfile | null {
-  if (typeof window === "undefined") return null;
-  const raw = localStorage.getItem("eduagent_user");
-  if (!raw) return null;
+/** Phone photos are often 5 to 10 MB. Redraw big ones at a size that is still easy to read. */
+async function shrinkPhoto(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.size < 1_000_000) return file;
   try {
-    return JSON.parse(raw) as UserProfile;
+    const picture = await createImageBitmap(file);
+    const scale = Math.min(1, 2000 / Math.max(picture.width, picture.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(picture.width * scale);
+    canvas.height = Math.round(picture.height * scale);
+    const pen = canvas.getContext("2d")!;
+    pen.fillStyle = "#fff"; // JPEG has no transparency
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+    return blob && blob.size < file.size ? new File([blob], file.name, { type: "image/jpeg" }) : file;
   } catch {
-    return null;
+    return file;
   }
 }
 
-export function signup(name: string, email: string, password: string) {
-  return request<AuthResponse>("/api/auth/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, email, password }) });
-}
-export function login(email: string, password: string) {
-  return request<AuthResponse>("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
-}
-export function googleLogin(credential: string) {
-  return request<AuthResponse>("/api/auth/google", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ credential }) });
-}
-export function getMe() {
-  return request<UserProfile>("/api/auth/me", { headers: authHeaders(), cache: "no-store" });
-}
-export function uploadPdf(kind: "syllabus" | "notes", studentId: string, file: File) {
-  const form = new FormData();
-  form.append("student_id", studentId);
-  form.append("file", file);
-  return request<{ success: boolean; pages: number; preview: string }>(`/api/upload/${kind}`, { method: "POST", body: form });
-}
-export function generatePlan(studentId: string, examDate: string, dailyHours: number, forceNew = true) {
-  return request<StudyPlanResponse>("/api/study/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student_id: studentId, exam_date: examDate, daily_hours: dailyHours, force_new: forceNew }) });
-}
-export function getStudyPlans(studentId: string) {
-  return request<StudyPlanSummary[]>(`/api/study/plans/${studentId}`, { cache: "no-store" });
-}
-export function getStudyPlan(studentId: string, planId: number) {
-  return request<StudyPlanResponse>(`/api/study/plans/${studentId}/${planId}`, { cache: "no-store" });
-}
-export function deleteStudyPlan(studentId: string, planId: number) {
-  return request<{ success: boolean; deleted_plan_id: number }>(`/api/study/plans/${studentId}/${planId}`, { method: "DELETE" });
-}
-export function generateQuiz(studentId: string, topic: string, subtopic: string, difficulty = "Medium", planId?: number | null) {
-  return request<QuizQuestion[]>("/api/quiz/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student_id: studentId, plan_id: planId || null, topic, subtopic, difficulty, count: 5 }) });
-}
-export function submitQuiz(studentId: string, answers: Array<{ question_id: string; selected_option: string }>, planId?: number | null) {
-  return request<{ score: number; correct: number; wrong: number; explanations: Array<Record<string, string | boolean | Record<string, string>>>; updated_weak_areas: string[]; rewards: RewardSummary | null }>("/api/quiz/submit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student_id: studentId, plan_id: planId || null, answers }) });
-}
-export function getProgress(studentId: string, planId?: number | null) {
-  return request<ProgressResponse>(`/api/progress/${studentId}${planId ? `?plan_id=${planId}` : ""}`, { cache: "no-store" });
-}
-export function getRevision(studentId: string, planId?: number | null) {
-  return request<RevisionResponse>(`/api/revision/${studentId}${planId ? `?plan_id=${planId}` : ""}`, { cache: "no-store" });
-}
-export function generateRevisionQuiz(studentId: string, planId?: number | null) {
-  return request<QuizQuestion[]>("/api/revision/quiz/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student_id: studentId, plan_id: planId || null, count: 10 }) });
-}
-export function submitRevisionQuiz(studentId: string, answers: Array<{ question_id: string; selected_option: string }>, planId?: number | null) {
-  return request<RevisionQuizSubmitResponse>("/api/revision/quiz/submit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student_id: studentId, plan_id: planId || null, answers }) });
-}
-export function getRevisionQuizHistory(studentId: string, planId?: number | null) {
-  return request<RevisionQuizHistoryItem[]>(`/api/revision/quiz/history/${studentId}${planId ? `?plan_id=${planId}` : ""}`, { cache: "no-store" });
-}
-export function getUsage() {
-  return request<UsageResponse>("/api/usage", { cache: "no-store" });
-}
-export function getDailyTask(studentId: string, date: string, planId?: number | null) {
-  return request<DailyTaskStatus>(`/api/tasks/${studentId}/${date}${planId ? `?plan_id=${planId}` : ""}`, { cache: "no-store" });
-}
-export function completeTask(studentId: string, date: string, taskType: "concepts" | "practice", topic: string, planId?: number | null) {
-  return request<DailyTaskStatus>("/api/tasks/complete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student_id: studentId, plan_id: planId || null, task_date: date, task_type: taskType, topic }) });
-}
-export function recoverStreak(studentId: string) {
-  return request<RewardSummary>("/api/rewards/recover-streak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student_id: studentId }) });
-}
-export function academicChat(studentId: string, message: string, files: File[] = [], history: ChatTurn[] = []) {
-  const form = new FormData();
-  form.append("student_id", studentId);
-  form.append("message", message);
-  form.append("history", JSON.stringify(history));
-  files.forEach((file) => form.append("files", file));
-  return request<ChatResponse>("/api/chat/academic", { method: "POST", body: form });
-}
-export function coachChat(studentId: string, message: string, history: ChatTurn[] = []) {
-  return request<ChatResponse>("/api/chat/coach", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ student_id: studentId, message, history }) });
-}
-export function getChatThreads(studentId: string) {
-  return request<ChatThreadSummary[]>(`/api/chat/threads/${studentId}`, { cache: "no-store" });
-}
-export function getChatThread(studentId: string, threadId: string) {
-  return request<ChatThreadDetail>(`/api/chat/threads/${studentId}/${threadId}`, { cache: "no-store" });
-}
-export function saveChatThread(thread: { id: string; student_id: string; mode: "academic" | "coach"; title: string; messages: SavedChatMessage[] }) {
-  return request<ChatThreadDetail>("/api/chat/threads", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(thread) });
-}
-export function studentIdFromStorage() {
-  if (typeof window === "undefined") return "";
-  const user = currentUserFromStorage();
-  if (user) return user.id;
-  let id = localStorage.getItem("eduagent_student_id");
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem("eduagent_student_id", id);
+/** Shrinks photos, then checks the size here because the host cuts off big uploads without a readable reason. */
+async function upload<T>(path: string, form: FormData): Promise<T> {
+  const ready = new FormData();
+  let bytes = 0;
+  for (const [name, value] of form.entries()) {
+    const item = value instanceof File ? await shrinkPhoto(value) : value;
+    if (item instanceof File) bytes += item.size;
+    ready.append(name, item);
   }
-  return id;
+  if (bytes > 1_000_000) {
+    const { max_request_mb } = await api.config();
+    if (bytes > max_request_mb * 1024 * 1024) throw new ApiError(`These files are ${(bytes / 1024 / 1024).toFixed(1)} MB together. The limit is ${max_request_mb} MB. Remove one, or paste the topics as text.`, 413);
+  }
+  return call<T>("POST", path, ready);
 }
+
+const get = <T,>(path: string) => call<T>("GET", path);
+const post = <T,>(path: string, body?: unknown) => call<T>("POST", path, body);
+
+export const api = {
+  config: () => get<SiteConfig>("/auth/config"),
+  me: () => get<User>("/auth/me"),
+  signup: (name: string, email: string, password: string) => post<User>("/auth/signup", { name, email, password }),
+  login: (email: string, password: string) => post<User>("/auth/login", { email, password }),
+  google: (credential: string) => post<User>("/auth/google", { credential }),
+  logout: () => post<void>("/auth/logout"),
+  logoutEverywhere: () => post<void>("/auth/logout-everywhere"),
+  forgot: (email: string) => post<{ message: string }>("/auth/forgot", { email }),
+  reset: (token: string, password: string) => post<User>("/auth/reset", { token, password }),
+  deleteAccount: (confirm: string) => call<void>("DELETE", "/auth/me", { confirm }),
+
+  plans: () => get<Plan[]>("/plans"),
+  plan: (id: number) => get<PlanDetail>(`/plans/${id}`),
+  createPlan: (form: FormData) => upload<Plan>("/plans", form),
+  deletePlan: (id: number) => call<void>("DELETE", `/plans/${id}`),
+  reschedule: (id: number) => post<PlanDetail>(`/plans/${id}/reschedule`),
+  today: (id: number) => get<Today>(`/plans/${id}/today`),
+  tick: (id: number, task: "concepts" | "practice", done: boolean) => call<Today>("PUT", `/plans/${id}/today`, { task, done }),
+  progress: (id: number) => get<Progress>(`/plans/${id}/progress`),
+  advice: (id: number) => get<Advice>(`/plans/${id}/advice`),
+  recoverStreak: (id: number) => post<Progress>(`/plans/${id}/recover-streak`),
+  revision: (id: number) => get<Revision>(`/plans/${id}/revision`),
+
+  startQuiz: (id: number, kind: "daily" | "revision", topic = "") => post<Quiz>(`/plans/${id}/quizzes`, { kind, topic }),
+  answer: (quiz: string, question_id: string, selected: Letter) => post<Quiz>(`/quizzes/${quiz}/answers`, { question_id, selected }),
+
+  threads: () => get<Thread[]>("/chat/threads"),
+  thread: (id: string) => get<Thread & { messages: Message[] }>(`/chat/threads/${id}`),
+  deleteThread: (id: string) => call<void>("DELETE", `/chat/threads/${id}`),
+  send: (form: FormData) => upload<{ thread: Thread; messages: Message[] }>("/chat/messages", form),
+};
+
+export const errorText = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong. Please try again.");
+
+/** Dates arrive as YYYY-MM-DD. Read them as calendar days, not UTC midnights. */
+export const day = (iso: string) => new Date(`${iso}T12:00:00`);
+export const formatDay = (iso: string, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) => day(iso).toLocaleDateString(undefined, options);
+export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;

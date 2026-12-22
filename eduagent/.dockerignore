@@ -1,0 +1,12 @@
+**/node_modules
+**/.next
+**/out
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.env
+**/.env.*
+**/*.db
+**/venv
+**/*.tsbuildinfo
+backend/tests

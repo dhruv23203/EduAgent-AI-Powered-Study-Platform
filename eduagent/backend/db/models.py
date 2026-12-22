@@ -1,172 +1,190 @@
-from datetime import date, datetime
+import uuid
+from datetime import date, datetime, timezone
+from typing import Any
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
 
 
+def new_id() -> str:
+    return uuid.uuid4().hex
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def user_fk() -> Mapped[str]:
+    return mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+
+
+def plan_fk() -> Mapped[int]:
+    return mapped_column(ForeignKey("study_plans.id", ondelete="CASCADE"), nullable=False)
+
+
+def timestamp() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), default=now, nullable=False)
+
+
 class User(Base):
     __tablename__ = "users"
 
-    id: Mapped[str] = mapped_column(Text, primary_key=True)
-    name: Mapped[str] = mapped_column(Text, nullable=False)
-    email: Mapped[str] = mapped_column(Text, unique=True, index=True, nullable=False)
-    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    email: Mapped[str] = mapped_column(String(254), unique=True, nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # Raising this number signs the user out everywhere.
+    token_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     coins: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    badges_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
-
-
-class Student(Base):
-    __tablename__ = "students"
-
-    id: Mapped[str] = mapped_column(Text, primary_key=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
-    exam_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    daily_hours: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    syllabus_text: Mapped[str | None] = mapped_column(Text, nullable=True)
-    notes_text: Mapped[str | None] = mapped_column(Text, nullable=True)
-    syllabus_filename: Mapped[str | None] = mapped_column(Text, nullable=True)
-    notes_filename: Mapped[str | None] = mapped_column(Text, nullable=True)
-
-
-class VectorMemory(Base):
-    """Student-isolated text chunks and their local vector embeddings."""
-
-    __tablename__ = "vector_memories"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    student_id: Mapped[str] = mapped_column(Text, ForeignKey("students.id"), index=True, nullable=False)
-    source_type: Mapped[str] = mapped_column(Text, index=True, nullable=False)
-    source_id: Mapped[str] = mapped_column(Text, index=True, nullable=False)
-    content: Mapped[str] = mapped_column(Text, nullable=False)
-    embedding_json: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
-
-
-class ChatThread(Base):
-    __tablename__ = "chat_threads"
-
-    id: Mapped[str] = mapped_column(Text, primary_key=True)
-    student_id: Mapped[str] = mapped_column(Text, ForeignKey("students.id"), index=True, nullable=False)
-    mode: Mapped[str] = mapped_column(Text, nullable=False)
-    title: Mapped[str] = mapped_column(Text, nullable=False)
-    messages_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, index=True, nullable=False)
+    created_at: Mapped[datetime] = timestamp()
 
 
 class StudyPlan(Base):
     __tablename__ = "study_plans"
+    __table_args__ = (Index("ix_study_plans_user", "user_id", "created_at"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    student_id: Mapped[str] = mapped_column(Text, ForeignKey("students.id"), index=True, nullable=False)
-    plan_json: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = user_fk()
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    exam_date: Mapped[date] = mapped_column(Date, nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    daily_hours: Mapped[int] = mapped_column(Integer, nullable=False)
+    topics: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+    days: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = timestamp()
+
+
+class MaterialChunk(Base):
+    """A searchable passage from a syllabus, notes, or an earlier academic chat."""
+
+    __tablename__ = "material_chunks"
+    __table_args__ = (Index("ix_material_chunks_plan", "plan_id", "kind"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = user_fk()
+    plan_id: Mapped[int] = plan_fk()
+    kind: Mapped[str] = mapped_column(String(12), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = timestamp()
+
+
+Index(
+    "ix_material_chunks_search",
+    func.to_tsvector(text("'english'"), MaterialChunk.content),
+    postgresql_using="gin",
+).ddl_if(dialect="postgresql")
 
 
 class QuizQuestion(Base):
     __tablename__ = "quiz_questions"
+    __table_args__ = (Index("ix_quiz_questions_pool", "plan_id", "topic", "subtopic", "served"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    student_id: Mapped[str] = mapped_column(Text, ForeignKey("students.id"), index=True, nullable=False)
-    plan_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("study_plans.id"), index=True, nullable=True)
-    question_id: Mapped[str] = mapped_column(Text, index=True, nullable=False)
-    topic: Mapped[str] = mapped_column(Text, index=True, nullable=False)
-    subtopic: Mapped[str | None] = mapped_column(Text, nullable=True)
-    question_text: Mapped[str] = mapped_column(Text, nullable=False)
-    options_json: Mapped[str] = mapped_column(Text, nullable=False)
-    correct_answer: Mapped[str] = mapped_column(Text, nullable=False)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = user_fk()
+    plan_id: Mapped[int] = plan_fk()
+    topic: Mapped[str] = mapped_column(String(120), nullable=False)
+    subtopic: Mapped[str] = mapped_column(String(240), default="", nullable=False)
+    difficulty: Mapped[str] = mapped_column(String(8), nullable=False)
+    question: Mapped[str] = mapped_column(Text, nullable=False)
+    options: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False)
+    correct_answer: Mapped[str] = mapped_column(String(1), nullable=False)
     explanation: Mapped[str] = mapped_column(Text, nullable=False)
-    difficulty: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    # "checked": a second model solved it and agreed. "unchecked": the check could not run. "bank": hand-written.
+    source: Mapped[str] = mapped_column(String(12), nullable=False)
+    # Questions are generated in batches; the unserved ones make the next quiz instant.
+    served: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_at: Mapped[datetime] = timestamp()
 
 
-class QuizAttempt(Base):
-    __tablename__ = "quiz_attempts"
+class QuizRun(Base):
+    __tablename__ = "quiz_runs"
+    __table_args__ = (Index("ix_quiz_runs_plan", "plan_id", "kind", "finished_at"), Index("ix_quiz_runs_user", "user_id"))
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    student_id: Mapped[str] = mapped_column(Text, ForeignKey("students.id"), index=True, nullable=False)
-    plan_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("study_plans.id"), index=True, nullable=True)
-    quiz_run_id: Mapped[str | None] = mapped_column(Text, index=True, nullable=True)
-    question_id: Mapped[str] = mapped_column(Text, index=True, nullable=False)
-    topic: Mapped[str] = mapped_column(Text, index=True, nullable=False)
-    subtopic: Mapped[str | None] = mapped_column(Text, nullable=True)
-    question_text: Mapped[str] = mapped_column(Text, nullable=False)
-    correct_answer: Mapped[str] = mapped_column(Text, nullable=False)
-    selected_answer: Mapped[str] = mapped_column(Text, nullable=False)
-    is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    attempted_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = user_fk()
+    plan_id: Mapped[int] = plan_fk()
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)  # daily | revision
+    topic: Mapped[str] = mapped_column(String(120), nullable=False)
+    subtopic: Mapped[str] = mapped_column(String(240), default="", nullable=False)
+    total: Mapped[int] = mapped_column(Integer, nullable=False)
+    correct: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    score: Mapped[float] = mapped_column(Float, default=0, nullable=False)
+    coins_earned: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = timestamp()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class StudyTaskCompletion(Base):
-    __tablename__ = "study_task_completions"
+class QuizAnswer(Base):
+    """One question inside one run. The answer stays empty until the learner commits to it."""
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    student_id: Mapped[str] = mapped_column(Text, ForeignKey("students.id"), index=True, nullable=False)
-    plan_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("study_plans.id"), index=True, nullable=True)
-    task_date: Mapped[date] = mapped_column(Date, index=True, nullable=False)
-    task_type: Mapped[str] = mapped_column(Text, index=True, nullable=False)
-    topic: Mapped[str] = mapped_column(Text, nullable=False)
-    completed_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    __tablename__ = "quiz_answers"
+    __table_args__ = (UniqueConstraint("run_id", "question_id"), Index("ix_quiz_answers_plan", "plan_id", "answered_at"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("quiz_runs.id", ondelete="CASCADE"), nullable=False)
+    question_id: Mapped[str] = mapped_column(ForeignKey("quiz_questions.id", ondelete="CASCADE"), index=True, nullable=False)
+    plan_id: Mapped[int] = plan_fk()
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    selected: Mapped[str | None] = mapped_column(String(1))
+    is_correct: Mapped[bool | None] = mapped_column(Boolean)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ReviewCard(Base):
+    """Spaced repetition for a question the learner has missed at least once."""
+
+    __tablename__ = "review_cards"
+    __table_args__ = (UniqueConstraint("plan_id", "question_id"), Index("ix_review_cards_due", "plan_id", "due_on"))
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = plan_fk()
+    question_id: Mapped[str] = mapped_column(ForeignKey("quiz_questions.id", ondelete="CASCADE"), index=True, nullable=False)
+    box: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    misses: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    due_on: Mapped[date | None] = mapped_column(Date)  # empty once mastered
+
+
+class TaskCompletion(Base):
+    __tablename__ = "task_completions"
+    __table_args__ = (UniqueConstraint("plan_id", "task_date", "task_type"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = plan_fk()
+    task_date: Mapped[date] = mapped_column(Date, nullable=False)
+    task_type: Mapped[str] = mapped_column(String(10), nullable=False)
 
 
 class StreakRecovery(Base):
     __tablename__ = "streak_recoveries"
+    __table_args__ = (UniqueConstraint("plan_id", "recovered_date"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_id: Mapped[str] = mapped_column(Text, ForeignKey("users.id"), index=True, nullable=False)
-    recovered_date: Mapped[date] = mapped_column(Date, index=True, nullable=False)
-    spent_coins: Mapped[int] = mapped_column(Integer, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
-
-
-class RewardLedger(Base):
-    __tablename__ = "reward_ledger"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_id: Mapped[str] = mapped_column(Text, ForeignKey("users.id"), index=True, nullable=False)
-    plan_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("study_plans.id"), index=True, nullable=True)
-    quiz_run_id: Mapped[str | None] = mapped_column(Text, index=True, nullable=True)
-    coins_earned: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    new_badges_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[int] = plan_fk()
+    recovered_date: Mapped[date] = mapped_column(Date, nullable=False)
 
 
-class RevisionQuizQuestion(Base):
-    __tablename__ = "revision_quiz_questions"
+class ChatThread(Base):
+    __tablename__ = "chat_threads"
+    __table_args__ = (Index("ix_chat_threads_user", "user_id", "updated_at"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    student_id: Mapped[str] = mapped_column(Text, ForeignKey("students.id"), index=True, nullable=False)
-    plan_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("study_plans.id"), index=True, nullable=True)
-    question_id: Mapped[str] = mapped_column(Text, index=True, nullable=False)
-    topic: Mapped[str] = mapped_column(Text, index=True, nullable=False)
-    subtopic: Mapped[str | None] = mapped_column(Text, nullable=True)
-    question_text: Mapped[str] = mapped_column(Text, nullable=False)
-    options_json: Mapped[str] = mapped_column(Text, nullable=False)
-    correct_answer: Mapped[str] = mapped_column(Text, nullable=False)
-    explanation: Mapped[str] = mapped_column(Text, nullable=False)
-    source_feedback: Mapped[str] = mapped_column(Text, nullable=False)
-    source_mistake: Mapped[str] = mapped_column(Text, nullable=False)
-    difficulty: Mapped[str] = mapped_column(Text, default="Medium", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = user_fk()
+    mode: Mapped[str] = mapped_column(String(10), nullable=False)
+    title: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[datetime] = timestamp()
+    updated_at: Mapped[datetime] = timestamp()
 
 
-class RevisionQuizAttempt(Base):
-    __tablename__ = "revision_quiz_attempts"
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+    __table_args__ = (Index("ix_chat_messages_thread", "thread_id", "id"),)
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    student_id: Mapped[str] = mapped_column(Text, ForeignKey("students.id"), index=True, nullable=False)
-    plan_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("study_plans.id"), index=True, nullable=True)
-    quiz_run_id: Mapped[str] = mapped_column(Text, index=True, nullable=False)
-    question_id: Mapped[str] = mapped_column(Text, index=True, nullable=False)
-    topic: Mapped[str] = mapped_column(Text, index=True, nullable=False)
-    subtopic: Mapped[str | None] = mapped_column(Text, nullable=True)
-    question_text: Mapped[str] = mapped_column(Text, nullable=False)
-    correct_answer: Mapped[str] = mapped_column(Text, nullable=False)
-    selected_answer: Mapped[str] = mapped_column(Text, nullable=False)
-    is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
-    feedback: Mapped[str] = mapped_column(Text, nullable=False)
-    source_mistake: Mapped[str] = mapped_column(Text, nullable=False)
-    attempted_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    thread_id: Mapped[str] = mapped_column(ForeignKey("chat_threads.id", ondelete="CASCADE"), nullable=False)
+    role: Mapped[str] = mapped_column(String(10), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    attachments: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    created_at: Mapped[datetime] = timestamp()

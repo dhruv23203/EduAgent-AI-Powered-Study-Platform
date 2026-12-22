@@ -1,80 +1,96 @@
-"""
-Configuration settings for EduAgent backend using Pydantic
-"""
-from pydantic_settings import BaseSettings
-from typing import List, Optional
-import os
+"""Application settings, read from environment variables or a local .env file."""
+
+from functools import lru_cache
+from typing import Self
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEV_SECRET = "dev-only-secret-do-not-use-in-production"
+
 
 class Settings(BaseSettings):
-    """Application settings loaded from environment variables"""
-    
-    # Server Configuration
-    DEBUG: bool = os.getenv("DEBUG", "True").lower() == "true"
-    HOST: str = os.getenv("HOST", "0.0.0.0")
-    PORT: int = int(os.getenv("PORT", 8000))
-    WORKERS: int = int(os.getenv("WORKERS", 4))
-    
-    # Database Configuration
-    DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./eduagent.db")
-    
-    # API Keys
-    OPENAI_API_KEY: Optional[str] = os.getenv("OPENAI_API_KEY")
-    ANTHROPIC_API_KEY: Optional[str] = os.getenv("ANTHROPIC_API_KEY")
-    
-    # Security
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "your-secret-key-change-this-in-production")
-    ALGORITHM: str = os.getenv("ALGORITHM", "HS256")
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 30))
-    REFRESH_TOKEN_EXPIRE_DAYS: int = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", 7))
-    
-    # CORS Configuration
-    CORS_ORIGINS: List[str] = [
-        "http://localhost:3000",
-        "http://localhost:8000",
-        "http://127.0.0.1:3000",
-        "http://127.0.0.1:8000",
-    ]
-    CORS_ALLOW_CREDENTIALS: bool = True
-    CORS_ALLOW_METHODS: List[str] = ["*"]
-    CORS_ALLOW_HEADERS: List[str] = ["*"]
-    
-    # Email Configuration
-    SMTP_SERVER: Optional[str] = os.getenv("SMTP_SERVER")
-    SMTP_PORT: int = int(os.getenv("SMTP_PORT", 587))
-    SMTP_USER: Optional[str] = os.getenv("SMTP_USER")
-    SMTP_PASSWORD: Optional[str] = os.getenv("SMTP_PASSWORD")
-    SENDER_EMAIL: str = os.getenv("SENDER_EMAIL", "noreply@eduagent.com")
-    SENDER_NAME: str = os.getenv("SENDER_NAME", "EduAgent")
-    
-    # AI Agent Configuration
-    MODEL_NAME: str = os.getenv("MODEL_NAME", "gpt-3.5-turbo")
-    TEMPERATURE: float = float(os.getenv("TEMPERATURE", 0.7))
-    MAX_TOKENS: int = int(os.getenv("MAX_TOKENS", 2048))
-    TOP_P: float = float(os.getenv("TOP_P", 0.9))
-    
-    # Logging
-    LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
-    LOG_FILE: str = os.getenv("LOG_FILE", "logs/app.log")
-    
-    # Redis Configuration
-    REDIS_URL: Optional[str] = os.getenv("REDIS_URL")
-    
-    # WebSocket Configuration
-    WS_HEARTBEAT_INTERVAL: int = int(os.getenv("WS_HEARTBEAT_INTERVAL", 30))
-    WS_HEARTBEAT_TIMEOUT: int = int(os.getenv("WS_HEARTBEAT_TIMEOUT", 60))
-    
-    # Feature Flags
-    ENABLE_ANALYTICS: bool = os.getenv("ENABLE_ANALYTICS", "true").lower() == "true"
-    ENABLE_EMAIL_NOTIFICATIONS: bool = os.getenv("ENABLE_EMAIL_NOTIFICATIONS", "false").lower() == "true"
-    ENABLE_SOCIAL_LOGIN: bool = os.getenv("ENABLE_SOCIAL_LOGIN", "false").lower() == "true"
-    
-    # Rate Limiting
-    RATE_LIMIT_ENABLED: bool = os.getenv("RATE_LIMIT_ENABLED", "true").lower() == "true"
-    RATE_LIMIT_PER_MINUTE: int = int(os.getenv("RATE_LIMIT_PER_MINUTE", 60))
-    
-    class Config:
-        env_file = ".env"
-        case_sensitive = True
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-# Load settings
-settings = Settings()
+    environment: str = "development"
+    vercel: bool = False  # Vercel sets VERCEL=1
+    vercel_project_production_url: str = ""
+    app_url: str = "http://localhost:3000"
+
+    database_url: str = "sqlite:///./eduagent.db"
+    redis_url: str = ""
+    auth_secret: str = DEV_SECRET
+    session_days: int = 30
+
+    google_client_id: str = ""
+    resend_api_key: str = ""
+    email_from: str = "EduAgent <onboarding@resend.dev>"
+    support_email: str = ""
+
+    groq_api_key: str = ""
+    groq_api_keys: str = ""  # optional comma-separated list, tried in order
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_check_model: str = "openai/gpt-oss-20b"
+    groq_vision_model: str = "qwen/qwen3.8-27b"
+    ai_daily_request_budget: int = 200  # whole app, all models
+    ai_user_daily_limit: int = 30  # one learner
+    quiz_double_check: bool = True
+
+    max_upload_mb: int = 10
+    default_timezone: str = "Asia/Kolkata"
+    static_dir: str = ""
+    client_ip_header: str = ""  # set only when the host overwrites this header, e.g. cf-connecting-ip
+
+    @model_validator(mode="after")
+    def _fit_vercel(self) -> Self:
+        """Vercel's own values replace settings nobody chose, so a deploy there needs only secrets."""
+        if self.vercel:
+            self.environment = "production"
+            self.max_upload_mb = min(self.max_upload_mb, 4)
+            if "app_url" not in self.model_fields_set and self.vercel_project_production_url:
+                self.app_url = f"https://{self.vercel_project_production_url}"
+            if "client_ip_header" not in self.model_fields_set:
+                self.client_ip_header = "x-vercel-forwarded-for"
+        return self
+
+    @property
+    def max_request_mb(self) -> int:
+        """All files in one request. Vercel refuses anything above 4.5 MB before it reaches this app."""
+        return 4 if self.vercel else self.max_upload_mb * 3
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @property
+    def ai_keys(self) -> list[str]:
+        keys = [key.strip() for key in f"{self.groq_api_keys},{self.groq_api_key}".split(",")]
+        return list(dict.fromkeys(key for key in keys if key and not key.startswith("your_")))
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        """Hosts hand out postgres:// URLs; SQLAlchemy needs the driver named."""
+        for prefix in ("postgres://", "postgresql://"):
+            if self.database_url.startswith(prefix):
+                return "postgresql+psycopg://" + self.database_url[len(prefix):]
+        return self.database_url
+
+    def check_production(self) -> None:
+        """Refuse to start a public server with development defaults."""
+        if not self.is_production:
+            return
+        problems = []
+        if self.auth_secret == DEV_SECRET or len(self.auth_secret) < 32:
+            problems.append("AUTH_SECRET must be a random value of at least 32 characters")
+        if not self.sqlalchemy_url.startswith("postgresql"):
+            problems.append("DATABASE_URL must point to Postgres")
+        if not self.redis_url:
+            problems.append("REDIS_URL must be set")
+        if problems:
+            raise RuntimeError("Unsafe production configuration: " + "; ".join(problems))
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

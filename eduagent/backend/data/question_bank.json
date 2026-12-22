@@ -1,0 +1,263 @@
+[
+ {
+  "topics": [
+   "database fundamentals",
+   "database management",
+   "dbms"
+  ],
+  "questions": [
+   {
+    "question": "What is the primary purpose of a DBMS?",
+    "options": [
+     "To store, organize, retrieve, and manage data reliably",
+     "To compile source code",
+     "To route network packets",
+     "To draw interface components"
+    ],
+    "explanation": "A DBMS provides controlled storage, retrieval, and management of persistent data."
+   },
+   {
+    "question": "In a database, what does a schema define?",
+    "options": [
+     "The logical structure, relationships, and constraints of the data",
+     "Only the current row values",
+     "The operating system schedule",
+     "The user's hardware"
+    ],
+    "explanation": "A schema describes how database data is structured and constrained."
+   },
+   {
+    "question": "What is metadata in a DBMS?",
+    "options": [
+     "Data describing structures, columns, types, and constraints",
+     "A copy of every record",
+     "Only encrypted passwords",
+     "CPU scheduling data"
+    ],
+    "explanation": "Metadata is data about the database's own definitions and structures."
+   },
+   {
+    "question": "What does data independence allow?",
+    "options": [
+     "Changes at one schema level with minimal impact on higher levels",
+     "Applications to bypass the database",
+     "Data to have no structure",
+     "Queries to ignore types"
+    ],
+    "explanation": "Data independence separates storage and logical details from application views."
+   },
+   {
+    "question": "Which responsibility belongs to a database administrator?",
+    "options": [
+     "Managing security, backup, recovery, and configuration",
+     "Replacing queries with packets",
+     "Removing access controls",
+     "Writing only style sheets"
+    ],
+    "explanation": "A DBA administers availability, security, recovery, and configuration."
+   },
+   {
+    "question": "What is a database instance?",
+    "options": [
+     "The actual data stored at a particular time",
+     "The permanent schema definition",
+     "A compiler",
+     "A diagram that never changes"
+    ],
+    "explanation": "An instance is the current database state, whereas the schema is its definition."
+   },
+   {
+    "question": "Why are integrity constraints used in a database?",
+    "options": [
+     "To keep stored data valid and consistent",
+     "To accept arbitrary values",
+     "To disable table relationships",
+     "To prevent authorized queries"
+    ],
+    "explanation": "Constraints enforce validity rules such as keys, domains, and references."
+   },
+   {
+    "question": "Which abstraction level describes how data is physically stored?",
+    "options": [
+     "Internal or physical level",
+     "External view level",
+     "Presentation level",
+     "Authentication level"
+    ],
+    "explanation": "The internal level describes files, indexes, and physical storage details."
+   },
+   {
+    "question": "What distinguishes a database from an uncoordinated file collection?",
+    "options": [
+     "Defined structure, controlled access, constraints, and query support",
+     "A database cannot persist data",
+     "Files automatically enforce relational integrity",
+     "A database has no metadata"
+    ],
+    "explanation": "A DBMS coordinates structured data with querying, integrity, security, and concurrency services."
+   },
+   {
+    "question": "What is the role of a data model?",
+    "options": [
+     "To describe data, relationships, and constraints",
+     "To set monitor resolution",
+     "To replace backup and recovery",
+     "To assign CPU time"
+    ],
+    "explanation": "A data model supplies concepts used to represent a database."
+   },
+   {
+    "question": "Which capability lets multiple users work with shared data safely?",
+    "options": [
+     "Concurrency control",
+     "Deleting the schema",
+     "Disabling transactions",
+     "Duplicating the database before every query"
+    ],
+    "explanation": "Concurrency control coordinates simultaneous operations while protecting consistency."
+   },
+   {
+    "question": "What is the purpose of database backup and recovery?",
+    "options": [
+     "To restore consistent data after failure or loss",
+     "To remove the database schema",
+     "To make constraints optional",
+     "To prevent all concurrent access"
+    ],
+    "explanation": "Backup and recovery protect database availability and durability after failures."
+   }
+  ]
+ },
+ {
+  "topics": [
+   "data structure"
+  ],
+  "questions": [
+   {
+    "question": "Which statement best defines a data structure?",
+    "options": [
+     "A way to organize and store data so operations can be performed efficiently",
+     "A visual theme used to style an application's screens",
+     "A secret key used only for encrypting files",
+     "A command that runs every program in constant time"
+    ],
+    "explanation": "A data structure organizes data and supports operations such as access, insertion, deletion, search, and traversal."
+   },
+   {
+    "question": "Which option is an example of a linear data structure?",
+    "options": [
+     "Stack",
+     "Tree",
+     "Graph",
+     "Heap"
+    ],
+    "explanation": "A stack is linear because its elements are arranged in a sequence with restricted access at one end."
+   },
+   {
+    "question": "Which option is an example of a non-linear data structure?",
+    "options": [
+     "Tree",
+     "Array",
+     "Queue",
+     "Linked list"
+    ],
+    "explanation": "A tree is non-linear because elements form hierarchical parent-child relationships rather than one sequence."
+   },
+   {
+    "question": "What does an abstract data type mainly specify?",
+    "options": [
+     "The behavior and operations of a type, independent of its implementation",
+     "The exact physical memory addresses used by every element",
+     "Only the color and layout of displayed output",
+     "A rule that prevents algorithms from using conditions"
+    ],
+    "explanation": "An ADT describes what operations are supported and how they behave; arrays or linked lists can then implement those operations."
+   },
+   {
+    "question": "Why do we compare operations such as search, insertion, and deletion for data structures?",
+    "options": [
+     "Different structures have different efficiency trade-offs for different operations",
+     "All data structures perform every operation in exactly the same time",
+     "Operations are compared only to rename variables",
+     "Insertion and deletion are unrelated to how data is organized"
+    ],
+    "explanation": "Choosing a data structure depends on which operations must be fast for the problem."
+   },
+   {
+    "question": "Which pairing correctly matches a structure with its relationship pattern?",
+    "options": [
+     "Tree - hierarchical parent-child relationships",
+     "Queue - arbitrary network of edges",
+     "Array - parent-child hierarchy",
+     "Stack - weighted graph traversal"
+    ],
+    "explanation": "Trees model hierarchy, while arrays, stacks, and queues are linear structures."
+   }
+  ]
+ },
+ {
+  "topics": [
+   "binary search tree",
+   "bst"
+  ],
+  "questions": [
+   {
+    "question": "Which property must hold in a binary search tree?",
+    "options": [
+     "Keys in the left subtree are smaller than the node, and keys in the right subtree are larger",
+     "Every node must have exactly three children",
+     "All keys must be stored only at leaf nodes",
+     "The right subtree must always contain smaller keys than the node"
+    ],
+    "explanation": "The BST ordering property is what makes directed search possible."
+   },
+   {
+    "question": "What does an inorder traversal of a binary search tree produce?",
+    "options": [
+     "The keys in sorted order",
+     "Only the root node",
+     "The keys in random order",
+     "Only the leaf nodes from right to left"
+    ],
+    "explanation": "For a BST, left-root-right traversal visits keys in sorted order."
+   },
+   {
+    "question": "During search in a binary search tree, what should happen when the target key is smaller than the current node?",
+    "options": [
+     "Continue searching in the left subtree",
+     "Continue searching in the right subtree",
+     "Stop and report that the key is always present",
+     "Swap the root with the target key immediately"
+    ],
+    "explanation": "The BST property places smaller keys in the left subtree."
+   }
+  ]
+ },
+ {
+  "topics": [
+   "tree"
+  ],
+  "questions": [
+   {
+    "question": "Which statement correctly describes a tree data structure?",
+    "options": [
+     "It stores elements in a hierarchy of nodes connected by edges",
+     "It stores every element in one fixed-size contiguous row",
+     "It permits no parent-child relationships",
+     "It is defined only by last-in-first-out access"
+    ],
+    "explanation": "A tree is a hierarchical non-linear data structure made of nodes and edges."
+   },
+   {
+    "question": "In tree terminology, what is the root?",
+    "options": [
+     "The topmost node with no parent",
+     "Any node with no children",
+     "The last inserted node in every tree",
+     "A duplicate copy of every leaf"
+    ],
+    "explanation": "The root is the starting node of the hierarchy and has no parent."
+   }
+  ]
+ }
+]

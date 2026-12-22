@@ -1,24 +1,28 @@
-/** @type {import('tailwindcss').Config} */
+const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+
+/** Colours are tokens in globals.css, so light and dark share the same class names. */
 module.exports = {
   darkMode: "class",
-  content: ["./app/**/*.{js,ts,jsx,tsx,mdx}", "./components/**/*.{js,ts,jsx,tsx,mdx}", "./lib/**/*.{js,ts,jsx,tsx,mdx}"],
+  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        ink: "#17212b",
-        mist: "#eef4f1",
-        paper: "#fbfcfb",
-        fern: "#1f7a5f",
-        coral: "#f26b5e",
-        amber: "#f5b84b",
-        skydeep: "#276678",
-        graphite: "#25313b"
+        page: token("page"),
+        card: token("card"),
+        sunk: token("sunk"),
+        line: token("line"),
+        ink: token("ink"),
+        soft: token("soft"),
+        fern: token("fern"),
+        "on-fern": token("on-fern"),
+        marigold: token("marigold"),
+        "marigold-ink": token("marigold-ink"),
+        brick: token("brick"),
       },
-      boxShadow: {
-        soft: "0 18px 50px rgba(23, 33, 43, 0.08)",
-        panel: "0 24px 70px rgba(23, 33, 43, 0.12)"
-      }
-    }
+      fontFamily: {
+        sans: ['"Figtree Variable"', "system-ui", "sans-serif"],
+        display: ['"Bricolage Grotesque Variable"', "system-ui", "sans-serif"],
+      },
+    },
   },
-  plugins: []
 };

@@ -1,0 +1,38 @@
+# The whole product on one machine: docker compose up --build, then open http://localhost:8000
+services:
+  app:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      # Local use runs over plain http. On a public server set ENVIRONMENT=production and put HTTPS in front.
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      APP_URL: ${APP_URL:-http://localhost:8000}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET to a random value of at least 32 characters}
+      DATABASE_URL: postgresql://eduagent:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/eduagent
+      REDIS_URL: redis://redis:6379/0
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-EduAgent <onboarding@resend.dev>}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    restart: unless-stopped
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: eduagent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eduagent"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: redis-server --maxmemory 100mb --maxmemory-policy volatile-lru
+    restart: unless-stopped
+volumes:
+  postgres:

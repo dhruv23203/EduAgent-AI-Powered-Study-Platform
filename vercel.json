@@ -42,7 +42,7 @@
       "buildCommand": "python vercel_build.py",
       "functions": {
         "main.py": {
-          "maxDuration": 120,
+          "maxDuration": 60,
           "excludeFiles": "tests/**"
         }
       }
